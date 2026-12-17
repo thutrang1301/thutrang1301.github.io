@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ViTrace Coffee — Quản trị Chuỗi cung ứng & Sàn kết nối Cà phê EU</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              dark: '#1B5E20',
+              primary: '#2E7D32',
+              light: '#E8F5E9',
+              accent: '#4CAF50',
+              gold: '#D97706'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f4f7f5; }
+    .card-hover { transition: all 0.2s ease-in-out; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(27, 94, 32, 0.12); border-color: #2E7D32; }
+    .badge-pulse { animation: pulse-green 2s infinite; }
+    @keyframes pulse-green {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(46, 125, 50, 0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(46, 125, 50, 0); }
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; }
+    ::-webkit-scrollbar-thumb { background: #a5d6a7; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #2E7D32; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION CONTAINER (Replaces alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 bg-white border-b border-emerald-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="app.navigate('marketplace')">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-dark to-brand-accent flex items-center justify-center text-white shadow-md">
+          <i class="fa-solid fa-leaf text-lg"></i>
+        </div>
+        <div>
+          <div class="font-extrabold text-brand-dark text-lg leading-none tracking-tight">ViTrace <span class="text-brand-accent">Coffee</span></div>
+          <div class="text-[11px] font-medium text-slate-500 mt-0.5 hidden sm:block" data-i18n="brand_sub">Chuỗi cung ứng & Sàn kết nối EU</div>
+        </div>
+      </div>
+
+      <!-- Main Navigation Links (visible when logged in) -->
+      <nav id="main-nav" class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+        <button onclick="app.navigate('marketplace')" id="nav-marketplace" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-store"></i> <span data-i18n="nav_market">Sàn kết nối</span>
+        </button>
+        <button onclick="app.navigate('workspace')" id="nav-workspace" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-layer-group"></i> <span data-i18n="nav_workspace">Không gian làm việc</span>
+        </button>
+        <button onclick="app.navigate('connections')" id="nav-connections" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-handshake"></i> <span data-i18n="nav_connections">Yêu cầu kết nối</span>
+          <span id="conn-badge" class="bg-brand-primary text-white text-[10px] px-1.5 py-0.5 rounded-full hidden">0</span>
+        </button>
+      </nav>
+
+      <!-- Right Controls: Language Switcher & User/Auth Controls -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Bilingual Toggle VI/EN -->
+        <div class="flex items-center bg-emerald-50 border border-emerald-200 rounded-lg p-0.5 text-xs font-bold">
+          <button onclick="app.setLang('vi')" id="btn-lang-vi" class="px-2 py-1 rounded-md bg-brand-dark text-white transition">VI</button>
+          <button onclick="app.setLang('en')" id="btn-lang-en" class="px-2 py-1 rounded-md text-brand-dark hover:bg-emerald-100 transition">EN</button>
+        </div>
+
+        <!-- Logged-out state -->
+        <div id="header-auth-btns" class="flex items-center gap-2">
+          <button onclick="app.openAuthModal('login')" class="px-3 py-1.5 rounded-lg border border-brand-primary text-brand-dark font-semibold text-sm hover:bg-brand-light transition" data-i18n="btn_login">
+            Đăng nhập
+          </button>
+          <button onclick="app.openAuthModal('moderator')" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold text-sm hover:bg-amber-700 transition shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-halved"></i> <span class="hidden sm:inline" data-i18n="btn_moderator">Kiểm duyệt</span>
+          </button>
+        </div>
+
+        <!-- Logged-in state -->
+        <div id="header-user-info" class="hidden flex items-center gap-2">
+          <div class="text-right hidden sm:block leading-tight">
+            <div id="user-display-name" class="text-sm font-bold text-slate-800"></div>
+            <div id="user-display-role" class="text-[11px] font-semibold text-brand-primary"></div>
+          </div>
+          <button onclick="app.logout()" class="p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition" title="Đăng xuất">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+    <!-- Mobile Navigation Bar -->
+    <div id="mobile-nav" class="hidden md:hidden border-t border-emerald-100 bg-white px-2 py-1.5 flex justify-around text-xs font-semibold">
+      <button onclick="app.navigate('marketplace')" class="flex flex-col items-center gap-0.5 text-brand-dark py-1 px-2">
+        <i class="fa-solid fa-store text-base"></i><span data-i18n="nav_market">Sàn kết nối</span>
+      </button>
+      <button onclick="app.navigate('workspace')" class="flex flex-col items-center gap-0.5 text-slate-600 py-1 px-2">
+        <i class="fa-solid fa-layer-group text-base"></i><span data-i18n="nav_workspace">Nghiệp vụ</span>
+      </button>
+      <button onclick="app.navigate('connections')" class="flex flex-col items-center gap-0.5 text-slate-600 py-1 px-2">
+        <i class="fa-solid fa-handshake text-base"></i><span data-i18n="nav_connections">Kết nối</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: LANDING / AUTHENTICATION SCREEN (When logged out) -->
+    <!-- ========================================================= -->
+    <section id="view-landing" class="space-y-8">
+      <!-- Hero Banner -->
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-dark via-brand-primary to-emerald-800 text-white p-6 sm:p-10 lg:p-12 shadow-xl">
+        <div class="absolute right-0 top-0 -mt-12 -mr-12 w-72 h-72 rounded-full bg-white/10 blur-2xl"></div>
+        <div class="absolute left-1/3 bottom-0 -mb-16 w-64 h-64 rounded-full bg-emerald-400/20 blur-2xl"></div>
+        <div class="relative z-10 max-w-3xl space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-emerald-300 badge-pulse"></span>
+            <span data-i18n="hero_badge">Chuẩn hóa EUDR • MRLs ≤ 0,1 mg/kg • Tuyến cảng EU</span>
+          </div>
+          <h1 class="text-2xl sm:text-4xl lg:text-5xl font-extrabold leading-tight tracking-tight" data-i18n="hero_title">
+            Nền tảng số kết nối & truy xuất nguồn gốc cà phê Việt Nam xuất khẩu EU
+          </h1>
+          <p class="text-emerald-100 text-sm sm:text-base max-w-2xl leading-relaxed" data-i18n="hero_desc">
+            Kết nối xuyên suốt 3 lớp Nông hộ (Layer 1) – Doanh nghiệp chế biến (Layer 2) – Đơn vị xuất khẩu & Vận tải (Layer 3) theo mô hình sàn kết nối thông minh, đi kèm lớp Kiểm duyệt đảm bảo tuân thủ EUDR.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-2">
+            <button onclick="app.openAuthModal('register')" class="px-5 py-3 rounded-xl bg-white text-brand-dark font-bold text-sm hover:bg-emerald-50 transition shadow-lg flex items-center gap-2">
+              <i class="fa-solid fa-user-plus"></i> <span data-i18n="hero_cta_register">Đăng ký tham gia 3 Layer</span>
+            </button>
+            <button onclick="app.openAuthModal('login')" class="px-5 py-3 rounded-xl bg-emerald-900/50 border border-white/30 text-white font-bold text-sm hover:bg-emerald-900/70 transition flex items-center gap-2">
+              <i class="fa-solid fa-right-to-bracket"></i> <span data-i18n="btn_login">Đăng nhập</span>
+            </button>
+            <button onclick="app.openAuthModal('moderator')" class="px-5 py-3 rounded-xl bg-amber-500 text-white font-bold text-sm hover:bg-amber-600 transition shadow-lg flex items-center gap-2">
+              <i class="fa-solid fa-shield-halved"></i> <span data-i18n="hero_cta_mod">Cổng Kiểm duyệt (Admin)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3-Layer + Moderator Overview Cards -->
+      <div>
+        <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-diagram-project text-brand-primary"></i>
+          <span data-i18n="arch_title">Cấu trúc 3 Layer & Lớp Kiểm duyệt</span>
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Layer 1 -->
+          <div class="bg-white rounded-2xl p-5 border border-emerald-100 shadow-sm card-hover flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-brand-dark text-xs font-bold">LAYER 1</span>
+                <span class="text-xs font-bold text-emerald-700" data-i18n="free_tag">Miễn phí 100%</span>
+              </div>
+              <h3 class="font-bold text-slate-900 text-base mb-1" data-i18n="l1_title">Nông hộ / Hợp tác xã</h3>
+              <p class="text-xs text-slate-600 leading-relaxed" data-i18n="l1_desc">Khai báo tọa độ GPS, ghi nhật ký canh tác điện tử (tự tính ngày cách ly PHI), giữ quyền sở hữu dữ liệu gốc.</p>
+            </div>
+            <button onclick="app.quickDemoLogin(1)" class="mt-4 w-full py-2 rounded-xl bg-brand-light text-brand-dark font-bold text-xs hover:bg-emerald-200 transition">
+              <i class="fa-solid fa-bolt mr-1"></i> <span data-i18n="try_l1">Vào thử Layer 1</span>
+            </button>
+          </div>
+          <!-- Layer 2 -->
+          <div class="bg-white rounded-2xl p-5 border border-emerald-100 shadow-sm card-hover flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-bold">LAYER 2</span>
+                <span class="text-xs font-bold text-blue-700">SaaS B2B</span>
+              </div>
+              <h3 class="font-bold text-slate-900 text-base mb-1" data-i18n="l2_title">Doanh nghiệp chế biến</h3>
+              <p class="text-xs text-slate-600 leading-relaxed" data-i18n="l2_desc">Đăng tin lô cà phê chế biến, cập nhật kết quả kiểm định MRLs (≤ 0,1 mg/kg) và Ochratoxin A, tìm vùng trồng đạt chuẩn.</p>
+            </div>
+            <button onclick="app.quickDemoLogin(2)" class="mt-4 w-full py-2 rounded-xl bg-blue-50 text-blue-800 font-bold text-xs hover:bg-blue-100 transition">
+              <i class="fa-solid fa-bolt mr-1"></i> <span data-i18n="try_l2">Vào thử Layer 2</span>
+            </button>
+          </div>
+          <!-- Layer 3 -->
+          <div class="bg-white rounded-2xl p-5 border border-emerald-100 shadow-sm card-hover flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800 text-xs font-bold">LAYER 3</span>
+                <span class="text-xs font-bold text-purple-700">SaaS B2B</span>
+              </div>
+              <h3 class="font-bold text-slate-900 text-base mb-1" data-i18n="l3_title">Xuất khẩu / Vận tải EU</h3>
+              <p class="text-xs text-slate-600 leading-relaxed" data-i18n="l3_desc">Đăng dịch vụ vận tải tuyến EU, gợi ý Forwarder (Rotterdam, Hamburg, Antwerp) và cấp Mã QR Đa giá trị.</p>
+            </div>
+            <button onclick="app.quickDemoLogin(3)" class="mt-4 w-full py-2 rounded-xl bg-purple-50 text-purple-800 font-bold text-xs hover:bg-purple-100 transition">
+              <i class="fa-solid fa-bolt mr-1"></i> <span data-i18n="try_l3">Vào thử Layer 3</span>
+            </button>
+          </div>
+          <!-- Moderator -->
+          <div class="bg-white rounded-2xl p-5 border border-amber-200 shadow-sm card-hover flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">ADMIN</span>
+                <span class="text-xs font-bold text-amber-700" data-i18n="mod_tag">Kiểm duyệt riêng</span>
+              </div>
+              <h3 class="font-bold text-slate-900 text-base mb-1" data-i18n="mod_title">Người kiểm duyệt</h3>
+              <p class="text-xs text-slate-600 leading-relaxed" data-i18n="mod_desc">Thẩm định hồ sơ, nhật ký canh tác, chứng thư MRLs & cấp dấu xác nhận tuân thủ EUDR cho toàn hệ thống.</p>
+            </div>
+            <button onclick="app.openAuthModal('moderator')" class="mt-4 w-full py-2 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs hover:bg-amber-100 transition">
+              <i class="fa-solid fa-lock mr-1"></i> <span data-i18n="btn_mod_login">Đăng nhập Kiểm duyệt</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Public Preview of Marketplace (TopCV style) -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-fire text-amber-500"></i>
+              <span data-i18n="preview_market">Cơ hội kết nối nổi bật trên Sàn (Xem trước)</span>
+            </h2>
+            <p class="text-xs text-slate-500" data-i18n="preview_sub">Đăng nhập hoặc vào thử nhanh để xem điểm phù hợp (Smart Matching) và gửi yêu cầu kết nối.</p>
+          </div>
+          <button onclick="app.openAuthModal('login')" class="text-sm font-bold text-brand-primary hover:underline flex items-center gap-1">
+            <span data-i18n="view_all">Đăng nhập để xem đầy đủ</span> <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+        <div id="landing-preview-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: MARKETPLACE & SMART MATCHING (TopCV Style)        -->
+    <!-- ========================================================= -->
+    <section id="view-marketplace" class="hidden space-y-6">
+      <!-- Smart Matching Banner -->
+      <div class="bg-gradient-to-r from-brand-dark to-emerald-700 rounded-2xl p-5 text-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-semibold mb-2">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="smart_match_badge">Đề xuất đơn vị phù hợp (Smart Matching)</span>
+          </div>
+          <h2 class="text-xl font-bold" id="marketplace-greeting">Xin chào! Dưới đây là các đối tác & lô hàng phù hợp nhất với hồ sơ của bạn</h2>
+          <p class="text-emerald-100 text-xs mt-1" data-i18n="smart_match_desc">Điểm tương thích (%) được tính dựa trên vùng trồng, sản lượng, trạng thái EUDR và cảng đích EU (Rotterdam, Hamburg, Antwerp).</p>
+        </div>
+        <div class="flex gap-3 text-center shrink-0">
+          <div class="bg-white/15 backdrop-blur-sm rounded-xl px-4 py-2">
+            <div id="stat-total-listings" class="text-xl font-extrabold">0</div>
+            <div class="text-[11px] text-emerald-100" data-i18n="stat_listings">Tin đang mở</div>
+          </div>
+          <div class="bg-white/15 backdrop-blur-sm rounded-xl px-4 py-2">
+            <div id="stat-eudr-ready" class="text-xl font-extrabold">0</div>
+            <div class="text-[11px] text-emerald-100" data-i18n="stat_eudr">Đạt chuẩn EUDR</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search & Filter Bar (TopCV Style) -->
+      <div class="bg-white rounded-2xl p-4 border border-emerald-100 shadow-sm space-y-3">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div class="md:col-span-5 relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400"></i>
+            <input id="filter-search" oninput="app.renderMarketplace()" type="text" placeholder="Tìm lô cà phê, HTX, nhà máy, tuyến cảng EU..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary" />
+          </div>
+          <div class="md:col-span-2">
+            <select id="filter-layer" onchange="app.renderMarketplace()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-brand-primary">
+              <option value="all" data-i18n="filter_all_layer">Tất cả Layer</option>
+              <option value="1">Layer 1: Nông hộ/HTX</option>
+              <option value="2">Layer 2: Chế biến</option>
+              <option value="3">Layer 3: XK/Vận tải</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <select id="filter-region" onchange="app.renderMarketplace()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-brand-primary">
+              <option value="all" data-i18n="filter_all_region">Mọi khu vực</option>
+              <option value="Đắk Lắk">Đắk Lắk</option>
+              <option value="Lâm Đồng">Lâm Đồng</option>
+              <option value="Gia Lai">Gia Lai</option>
+              <option value="Sơn La">Sơn La</option>
+              <option value="TP.HCM / Cảng">TP.HCM / Cảng</option>
+            </select>
+          </div>
+          <div class="md:col-span-3">
+            <select id="filter-eudr" onchange="app.renderMarketplace()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-brand-primary">
+              <option value="all" data-i18n="filter_all_status">Tất cả trạng thái EUDR</option>
+              <option value="approved">Đã duyệt EUDR</option>
+              <option value="pending">Đang chờ kiểm duyệt</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cards Grid -->
+      <div id="marketplace-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: LAYER-SPECIFIC WORKSPACE                          -->
+    <!-- ========================================================= -->
+    <section id="view-workspace" class="hidden space-y-6">
+      <!-- Layer 1 Workspace: Farming Log & GPS -->
+      <div id="workspace-layer-1" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Farming Log Form -->
+          <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-emerald-100 shadow-sm">
+            <h3 class="text-lg font-bold text-brand-dark mb-1 flex items-center gap-2">
+              <i class="fa-solid fa-seedling"></i> <span data-i18n="ws_l1_title">Nhật ký Canh tác Điện tử & Khai báo GPS</span>
+            </h3>
+            <p class="text-xs text-slate-500 mb-5" data-i18n="ws_l1_sub">Ghi nhận 5 nhóm hoạt động chuẩn mực (tự động tính ngày thu hoạch an toàn PHI kiểm soát MRLs ≤ 0,1 mg/kg).</p>
+            <form onsubmit="app.addFarmingLog(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Mã lô đất & Tọa độ GPS</label>
+                <input id="l1-plot" required value="PLOT-DL-014 (12.6812° N, 108.0521° E)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:border-brand-primary focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Nhóm hoạt động</label>
+                <select id="l1-activity" onchange="app.togglePhiField()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:border-brand-primary focus:outline-none">
+                  <option value="Bón phân">1. Bón phân</option>
+                  <option value="Thuốc BVTV">2. Thuốc BVTV (Tự tính PHI)</option>
+                  <option value="Tưới & Chăm sóc">3. Tưới & Chăm sóc</option>
+                  <option value="Theo dõi sâu bệnh">4. Theo dõi sâu bệnh</option>
+                  <option value="Thu hoạch">5. Thu hoạch</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Ngày thực hiện</label>
+                <input id="l1-date" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:border-brand-primary focus:outline-none" />
+              </div>
+              <div id="l1-phi-wrap" class="hidden">
+                <label class="block text-xs font-bold text-amber-700 mb-1">Thời gian cách ly (PHI - ngày)</label>
+                <input id="l1-phi" type="number" min="0" value="14" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-sm focus:outline-none" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Chi tiết vật tư / Liều lượng / Ghi chú</label>
+                <input id="l1-detail" required placeholder="VD: Bón phân hữu cơ vi sinh 1.5kg/cây, tưới nhỏ giọt 40L..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:border-brand-primary focus:outline-none" />
+              </div>
+              <div class="sm:col-span-2 flex justify-end">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-primary text-white font-bold text-sm hover:bg-brand-dark transition shadow-sm flex items-center gap-2">
+                  <i class="fa-solid fa-plus-circle"></i> Lưu nhật ký canh tác
+                </button>
+              </div>
+            </form>
+          </div>
+          <!-- Smart Tip / Ownership Card -->
+          <div class="bg-brand-light rounded-2xl p-5 border border-emerald-200 space-y-4">
+            <div class="flex items-center gap-2 text-brand-dark font-bold">
+              <i class="fa-solid fa-shield-check text-xl"></i> Quyền lợi Nông hộ (Layer 1)
+            </div>
+            <ul class="text-xs text-slate-700 space-y-2.5 leading-relaxed">
+              <li class="flex gap-2"><i class="fa-solid fa-check text-brand-primary mt-0.5"></i> <span><strong>Miễn phí 100%:</strong> Có cán bộ kỹ thuật/HTX hỗ trợ nhập liệu.</span></li>
+              <li class="flex gap-2"><i class="fa-solid fa-check text-brand-primary mt-0.5"></i> <span><strong>Quyền sở hữu dữ liệu:</strong> Dữ liệu GPS và nhật ký thuộc hoàn toàn về nông hộ.</span></li>
+              <li class="flex gap-2"><i class="fa-solid fa-check text-brand-primary mt-0.5"></i> <span><strong>Cảnh báo PHI:</strong> Tự động khóa ngày thu hoạch sớm khi dùng thuốc BVTV để tránh vượt MRLs.</span></li>
+            </ul>
+            <button onclick="app.navigate('marketplace')" class="w-full py-2.5 rounded-xl bg-white border border-brand-primary text-brand-dark font-bold text-xs hover:bg-emerald-50 transition">
+              Xem đề xuất Doanh nghiệp chế biến phù hợp
+            </button>
+          </div>
+        </div>
+        <!-- Recent Logs Table -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm overflow-x-auto">
+          <h4 class="font-bold text-slate-800 mb-3">Lịch sử Nhật ký Canh tác đã ghi nhận</h4>
+          <table class="w-full text-left text-xs min-w-[600px]">
+            <thead class="bg-slate-50 text-slate-600 uppercase">
+              <tr>
+                <th class="p-3 rounded-l-lg">Lô đất / GPS</th>
+                <th class="p-3">Hoạt động</th>
+                <th class="p-3">Ngày thực hiện</th>
+                <th class="p-3">Chi tiết</th>
+                <th class="p-3">An toàn PHI</th>
+                <th class="p-3 rounded-r-lg">Kiểm duyệt</th>
+              </tr>
+            </thead>
+            <tbody id="l1-logs-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Layer 2 Workspace: Processing & MRLs Testing -->
+      <div id="workspace-layer-2" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl p-6 border border-blue-100 shadow-sm">
+          <h3 class="text-lg font-bold text-blue-900 mb-1 flex items-center gap-2">
+            <i class="fa-solid fa-industry"></i> Đăng tin Lô Chế biến & Cập nhật Kiểm định MRLs / Ochratoxin A
+          </h3>
+          <p class="text-xs text-slate-500 mb-5">Thông tin lô hàng sẽ hiển thị ngay trên Sàn kết nối và được chuyển sang lớp Kiểm duyệt (Admin).</p>
+          <form onsubmit="app.addMarketplaceListing(event, 2)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Tiêu đề lô hàng / mặt hàng</label>
+              <input id="l2-title" required placeholder="VD: Cà phê Robusta Nhân Xanh S18 - Chế biến ướt" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:border-blue-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Khu vực nhà máy</label>
+              <select id="l2-region" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <option value="Đắk Lắk">Đắk Lắk</option>
+                <option value="Lâm Đồng">Lâm Đồng</option>
+                <option value="Gia Lai">Gia Lai</option>
+                <option value="Sơn La">Sơn La</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Sản lượng (tấn)</label>
+              <input id="l2-volume" type="number" required value="19.2" step="0.1" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Dư lượng MRLs (mg/kg) — chuẩn ≤ 0.1</label>
+              <input id="l2-mrl" type="number" required value="0.04" step="0.01" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Ochratoxin A (ppb) — chuẩn ≤ 5.0</label>
+              <input id="l2-ota" type="number" required value="1.8" step="0.1" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-700 text-white font-bold text-sm hover:bg-blue-800 transition shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Đăng lô hàng lên Sàn & Gửi Kiểm duyệt
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Layer 3 Workspace: Export Services, Forwarder Scorer & Multi-Value QR -->
+      <div id="workspace-layer-3" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Post Export/Logistics Service -->
+          <div class="bg-white rounded-2xl p-6 border border-purple-100 shadow-sm">
+            <h3 class="text-lg font-bold text-purple-900 mb-1 flex items-center gap-2">
+              <i class="fa-solid fa-ship"></i> Đăng Dịch vụ Vận tải & Xuất khẩu Tuyến EU
+            </h3>
+            <p class="text-xs text-slate-500 mb-4">Cung cấp giải pháp chống ẩm Container Sweat và thông quan nhanh tại Rotterdam, Hamburg, Antwerp.</p>
+            <form onsubmit="app.addMarketplaceListing(event, 3)" class="space-y-3">
+              <input id="l3-title" required placeholder="VD: Dịch vụ FCL 20ft Cà phê tuyến Cát Lái -> Rotterdam" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              <div class="grid grid-cols-2 gap-3">
+                <select id="l3-port" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                  <option value="Rotterdam (Hà Lan)">Cảng Rotterdam (NL)</option>
+                  <option value="Hamburg (Đức)">Cảng Hamburg (DE)</option>
+                  <option value="Antwerp (Bỉ)">Cảng Antwerp (BE)</option>
+                </select>
+                <input id="l3-price" required placeholder="Giá tham khảo (VD: $2,150/cont)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-purple-700 text-white font-bold text-sm hover:bg-purple-800 transition">
+                <i class="fa-solid fa-plus mr-1"></i> Đăng dịch vụ lên Sàn kết nối
+              </button>
+            </form>
+          </div>
+
+          <!-- EU Forwarder Smart Scorer -->
+          <div class="bg-white rounded-2xl p-6 border border-purple-100 shadow-sm">
+            <h3 class="text-lg font-bold text-slate-800 mb-1 flex items-center gap-2">
+              <i class="fa-solid fa-ranking-star text-brand-primary"></i> Gợi ý Forwarder / Hãng tàu Tuyến EU
+            </h3>
+            <p class="text-xs text-slate-500 mb-4">Chấm điểm theo: Kinh nghiệm cảng EU (30%) • Chống ẩm (25%) • Đúng hạn (25%) • Chi phí (20%).</p>
+            <div id="forwarder-list" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Multi-value QR Generator -->
+        <div class="bg-white rounded-2xl p-6 border border-emerald-200 shadow-sm flex flex-col md:flex-row items-center gap-6">
+          <div class="shrink-0 bg-emerald-50 p-4 rounded-2xl border border-emerald-200 text-center">
+            <!-- Stylized inline SVG QR Code for reliability -->
+            <svg viewBox="0 0 120 120" class="w-36 h-36 mx-auto text-brand-dark" fill="currentColor">
+              <rect x="6" y="6" width="32" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="6"/>
+              <rect x="14" y="14" width="16" height="16" rx="2"/>
+              <rect x="82" y="6" width="32" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="6"/>
+              <rect x="90" y="14" width="16" height="16" rx="2"/>
+              <rect x="6" y="82" width="32" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="6"/>
+              <rect x="14" y="90" width="16" height="16" rx="2"/>
+              <rect x="48" y="8" width="8" height="8"/><rect x="60" y="8" width="8" height="16"/><rect x="48" y="24" width="12" height="8"/>
+              <rect x="48" y="48" width="24" height="24" rx="4" fill="#2E7D32"/>
+              <rect x="8" y="48" width="12" height="8"/><rect x="28" y="52" width="8" height="12"/><rect x="80" y="48" width="12" height="8"/>
+              <rect x="96" y="52" width="16" height="8"/><rect x="84" y="68" width="8" height="16"/><rect x="100" y="76" width="12" height="12"/>
+              <rect x="48" y="84" width="12" height="12"/><rect x="64" y="96" width="12" height="16"/><rect x="84" y="96" width="28" height="12"/>
+            </svg>
+            <div class="text-[11px] font-bold text-brand-dark mt-2">VITRACE-EU-2026-001</div>
+          </div>
+          <div class="space-y-2 flex-1">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-brand-dark text-xs font-bold">
+              <i class="fa-solid fa-qrcode"></i> Mã QR Đa giá trị (Compliance + Storytelling)
+            </div>
+            <h4 class="text-lg font-bold text-slate-900">Lô Robusta Đặc Sản Buôn Ma Thuột — Xuất khẩu cảng Rotterdam</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Quét mã hiển thị tức thì: <strong>GPS 12.6812° N, 108.0521° E</strong> (Không phá rừng sau 31/12/2020) • <strong>MRLs: 0,04 mg/kg</strong> • <strong>Ochratoxin A: 1,8 ppb</strong> • <strong>Câu chuyện nông sản:</strong> Hạt cà phê hái chín 95% từ di sản vùng đất đỏ bazan Buôn Ma Thuột, canh tác tái sinh giảm phát thải carbon.
+            </p>
+            <button onclick="app.showQrModal()" class="px-4 py-2 rounded-xl bg-brand-primary text-white text-xs font-bold hover:bg-brand-dark transition">
+              <i class="fa-solid fa-eye mr-1"></i> Xem trang Truy xuất Khách hàng EU
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Moderator Dashboard (Admin: Phạm Thu Trang) -->
+      <div id="workspace-moderator" class="hidden space-y-6">
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shadow-md">
+              <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div>
+              <h2 class="text-lg font-extrabold text-amber-950">Trung tâm Kiểm duyệt ViTrace Coffee</h2>
+              <p class="text-xs text-amber-800">Người kiểm duyệt: <strong>Phạm Thu Trang</strong> • Toàn quyền thẩm định hồ sơ EUDR, Nhật ký canh tác & Tin đăng 3 Layer.</p>
+            </div>
+          </div>
+          <div class="flex gap-2 text-center">
+            <div class="bg-white rounded-xl px-4 py-2 border border-amber-200">
+              <div id="mod-stat-pending" class="text-lg font-extrabold text-amber-600">0</div>
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Chờ duyệt</div>
+            </div>
+            <div class="bg-white rounded-xl px-4 py-2 border border-emerald-200">
+              <div id="mod-stat-approved" class="text-lg font-extrabold text-emerald-700">0</div>
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Đã duyệt</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Moderation Table: Marketplace Listings -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm overflow-x-auto">
+          <h3 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-list-check text-amber-600"></i> Kiểm duyệt Tin đăng, Lô hàng & Dịch vụ (3 Layer)
+          </h3>
+          <table class="w-full text-left text-xs min-w-[700px]">
+            <thead class="bg-slate-50 text-slate-600 uppercase">
+              <tr>
+                <th class="p-3 rounded-l-lg">Layer / Đơn vị</th>
+                <th class="p-3">Nội dung tin đăng</th>
+                <th class="p-3">Khu vực / Cảng</th>
+                <th class="p-3">Trạng thái EUDR</th>
+                <th class="p-3 rounded-r-lg text-right">Hành động kiểm duyệt</th>
+              </tr>
+            </thead>
+            <tbody id="mod-listings-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- Moderation Table: Farming Logs -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm overflow-x-auto">
+          <h3 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-seedling text-brand-primary"></i> Kiểm duyệt Nhật ký Canh tác (Layer 1)
+          </h3>
+          <table class="w-full text-left text-xs min-w-[650px]">
+            <thead class="bg-slate-50 text-slate-600 uppercase">
+              <tr>
+                <th class="p-3 rounded-l-lg">Lô đất / GPS</th>
+                <th class="p-3">Hoạt động</th>
+                <th class="p-3">Ngày / PHI</th>
+                <th class="p-3">Trạng thái</th>
+                <th class="p-3 rounded-r-lg text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="mod-logs-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 4: CONNECTIONS & MATCHING REQUESTS                   -->
+    <!-- ========================================================= -->
+    <section id="view-connections" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl p-6 border border-emerald-100 shadow-sm">
+        <h2 class="text-xl font-bold text-slate-800 mb-1 flex items-center gap-2">
+          <i class="fa-solid fa-handshake text-brand-primary"></i> Quản lý Yêu cầu Kết nối
+        </h2>
+        <p class="text-xs text-slate-500 mb-5">Theo dõi các yêu cầu hợp tác bạn đã gửi đến các đối tác thuộc 3 Layer trên Sàn ViTrace Coffee.</p>
+        <div id="connections-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-slate-200 mt-auto py-4 text-center text-xs text-slate-500">
+    <strong>ViTrace Coffee</strong> — Nguyên mẫu Quản trị Chuỗi cung ứng & Sàn kết nối Cà phê Việt Nam xuất khẩu EU (EUDR • MRLs • SaaS B2B).
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: AUTHENTICATION (LOGIN / REGISTER / MODERATOR)      -->
+  <!-- ========================================================= -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl relative animate-[fadeIn_0.2s_ease-out]">
+      <button onclick="app.closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <!-- Tabs inside modal -->
+      <div class="flex gap-1 bg-slate-100 p-1 rounded-xl mb-5 text-xs font-bold">
+        <button onclick="app.switchAuthTab('login')" id="tab-login" class="flex-1 py-2 rounded-lg transition">Đăng nhập</button>
+        <button onclick="app.switchAuthTab('register')" id="tab-register" class="flex-1 py-2 rounded-lg transition">Đăng ký</button>
+        <button onclick="app.switchAuthTab('moderator')" id="tab-moderator" class="flex-1 py-2 rounded-lg transition flex items-center justify-center gap-1">
+          <i class="fa-solid fa-shield-halved"></i> Kiểm duyệt
+        </button>
+      </div>
+
+      <!-- Form 1: Standard Login -->
+      <form id="form-login" onsubmit="app.handleLogin(event)" class="space-y-4">
+        <h3 class="text-lg font-bold text-slate-900">Đăng nhập tài khoản (3 Layer)</h3>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Chọn Layer hoạt động</label>
+          <select id="login-layer" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+            <option value="1">Layer 1: Nông hộ / Hợp tác xã (Miễn phí)</option>
+            <option value="2">Layer 2: Doanh nghiệp chế biến (SaaS B2B)</option>
+            <option value="3">Layer 3: Đơn vị xuất khẩu / Vận tải (SaaS B2B)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Tên đơn vị / Tài khoản</label>
+          <input id="login-name" required value="HTX Cà phê Ea Tân" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-brand-primary text-white font-bold text-sm hover:bg-brand-dark transition shadow-md">
+          Đăng nhập ngay
+        </button>
+      </form>
+
+      <!-- Form 2: Standard Register -->
+      <form id="form-register" onsubmit="app.handleRegister(event)" class="hidden space-y-3">
+        <h3 class="text-lg font-bold text-slate-900">Đăng ký tài khoản mới</h3>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Vai trò của bạn</label>
+          <select id="reg-layer" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+            <option value="1">Layer 1: Nông hộ / HTX (Miễn phí 100%)</option>
+            <option value="2">Layer 2: Doanh nghiệp chế biến</option>
+            <option value="3">Layer 3: Đơn vị xuất khẩu / Vận tải</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Tên đơn vị / Họ tên</label>
+          <input id="reg-name" required placeholder="VD: HTX Cư M'gar Xanh" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Khu vực hoạt động</label>
+          <select id="reg-region" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+            <option value="Đắk Lắk">Đắk Lắk</option>
+            <option value="Lâm Đồng">Lâm Đồng</option>
+            <option value="Gia Lai">Gia Lai</option>
+            <option value="Sơn La">Sơn La</option>
+            <option value="TP.HCM / Cảng">TP.HCM / Cảng</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-brand-primary text-white font-bold text-sm hover:bg-brand-dark transition shadow-md">
+          Tạo tài khoản & Vào sàn kết nối
+        </button>
+      </form>
+
+      <!-- Form 3: Moderator Login (Fixed credentials) -->
+      <form id="form-moderator" onsubmit="app.handleModeratorLogin(event)" class="hidden space-y-4">
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+          <i class="fa-solid fa-lock text-amber-600 mt-0.5"></i>
+          <span>Cổng dành riêng cho <strong>Người kiểm duyệt hệ thống</strong>. Vui lòng nhập chính xác thông tin tài khoản được cấp.</span>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Tên đăng nhập</label>
+          <input id="mod-username" required placeholder="Nhập tên người kiểm duyệt" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu</label>
+          <input id="mod-password" type="password" required placeholder="••••••" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-amber-500 focus:outline-none" />
+        </div>
+        <p id="mod-error" class="hidden text-xs font-bold text-red-600"></p>
+        <button type="submit" class="w-full py-3 rounded-xl bg-amber-600 text-white font-bold text-sm hover:bg-amber-700 transition shadow-md flex items-center justify-center gap-2">
+          <i class="fa-solid fa-shield-halved"></i> Xác thực vào Dashboard Kiểm duyệt
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: DETAIL & QR VIEW -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl relative">
+      <button onclick="app.closeDetailModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <div id="detail-modal-content"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // I18N DICTIONARY (VI / EN)
+    // =========================================================
+    const i18n = {
+      vi: {
+        brand_sub: "Chuỗi cung ứng & Sàn kết nối EU",
+        nav_market: "Sàn kết nối",
+        nav_workspace: "Không gian làm việc",
+        nav_connections: "Yêu cầu kết nối",
+        btn_login: "Đăng nhập",
+        btn_moderator: "Kiểm duyệt",
+        hero_badge: "Chuẩn hóa EUDR • MRLs ≤ 0,1 mg/kg • Tuyến cảng EU",
+        hero_title: "Nền tảng số kết nối & truy xuất nguồn gốc cà phê Việt Nam xuất khẩu EU",
+        hero_desc: "Kết nối xuyên suốt 3 lớp Nông hộ (Layer 1) – Doanh nghiệp chế biến (Layer 2) – Đơn vị xuất khẩu & Vận tải (Layer 3) theo mô hình sàn kết nối thông minh, đi kèm lớp Kiểm duyệt đảm bảo tuân thủ EUDR.",
+        hero_cta_register: "Đăng ký tham gia 3 Layer",
+        hero_cta_mod: "Cổng Kiểm duyệt (Admin)",
+        arch_title: "Cấu trúc 3 Layer & Lớp Kiểm duyệt",
+        free_tag: "Miễn phí 100%",
+        l1_title: "Nông hộ / Hợp tác xã",
+        l1_desc: "Khai báo tọa độ GPS, ghi nhật ký canh tác điện tử (tự tính ngày cách ly PHI), giữ quyền sở hữu dữ liệu gốc.",
+        try_l1: "Vào thử Layer 1",
+        l2_title: "Doanh nghiệp chế biến",
+        l2_desc: "Đăng tin lô cà phê chế biến, cập nhật kết quả kiểm định MRLs (≤ 0,1 mg/kg) và Ochratoxin A, tìm vùng trồng đạt chuẩn.",
+        try_l2: "Vào thử Layer 2",
+        l3_title: "Xuất khẩu / Vận tải EU",
+        l3_desc: "Đăng dịch vụ vận tải tuyến EU, gợi ý Forwarder (Rotterdam, Hamburg, Antwerp) và cấp Mã QR Đa giá trị.",
+        try_l3: "Vào thử Layer 3",
+        mod_tag: "Kiểm duyệt riêng",
+        mod_title: "Người kiểm duyệt",
+        mod_desc: "Thẩm định hồ sơ, nhật ký canh tác, chứng thư MRLs & cấp dấu xác nhận tuân thủ EUDR cho toàn hệ thống.",
+        btn_mod_login: "Đăng nhập Kiểm duyệt",
+        preview_market: "Cơ hội kết nối nổi bật trên Sàn (Xem trước)",
+        preview_sub: "Đăng nhập hoặc vào thử nhanh để xem điểm phù hợp (Smart Matching) và gửi yêu cầu kết nối.",
+        view_all: "Đăng nhập để xem đầy đủ",
+        smart_match_badge: "Đề xuất đơn vị phù hợp (Smart Matching)",
+        smart_match_desc: "Điểm tương thích (%) được tính dựa trên vùng trồng, sản lượng, trạng thái EUDR và cảng đích EU (Rotterdam, Hamburg, Antwerp).",
+        stat_listings: "Tin đang mở",
+        stat_eudr: "Đạt chuẩn EUDR",
+        filter_all_layer: "Tất cả Layer",
+        filter_all_region: "Mọi khu vực",
+        filter_all_status: "Tất cả trạng thái EUDR",
+        ws_l1_title: "Nhật ký Canh tác Điện tử & Khai báo GPS",
+        ws_l1_sub: "Ghi nhận 5 nhóm hoạt động chuẩn mực (tự động tính ngày thu hoạch an toàn PHI kiểm soát MRLs ≤ 0,1 mg/kg)."
+      },
+      en: {
+        brand_sub: "EU Supply Chain & Matching Hub",
+        nav_market: "Marketplace",
+        nav_workspace: "Workspace",
+        nav_connections: "Connections",
+        btn_login: "Login",
+        btn_moderator: "Moderator",
+        hero_badge: "EUDR Compliant • MRLs ≤ 0.1 mg/kg • EU Ports",
+        hero_title: "Digital Traceability & Matching Platform for Vietnam–EU Coffee Exports",
+        hero_desc: "Connecting Farmers (Layer 1) – Processors (Layer 2) – Exporters & Logistics (Layer 3) via a TopCV-style smart matching marketplace with dedicated EUDR Moderation.",
+        hero_cta_register: "Register (3 Layers)",
+        hero_cta_mod: "Moderator Portal",
+        arch_title: "3-Layer Architecture & Moderation",
+        free_tag: "100% Free",
+        l1_title: "Smallholders / Co-ops",
+        l1_desc: "Declare GPS plots, record digital farming logs (auto-calculate PHI), and retain full ownership of raw data.",
+        try_l1: "Try Layer 1",
+        l2_title: "Processing Enterprises",
+        l2_desc: "Post processed coffee lots, update MRLs (≤ 0.1 mg/kg) & Ochratoxin A lab tests, find compliant farms.",
+        try_l2: "Try Layer 2",
+        l3_title: "Exporters / EU Logistics",
+        l3_desc: "List EU shipping services, score forwarders (Rotterdam, Hamburg, Antwerp), and issue Multi-value QR codes.",
+        try_l3: "Try Layer 3",
+        mod_tag: "Dedicated Admin",
+        mod_title: "Moderator",
+        mod_desc: "Review profiles, farming logs, lab certificates, and approve EUDR compliance across the platform.",
+        btn_mod_login: "Moderator Login",
+        preview_market: "Featured Opportunities on Marketplace (Preview)",
+        preview_sub: "Login to unlock Smart Matching scores and send direct connection requests.",
+        view_all: "Login to view all",
+        smart_match_badge: "Smart Partner Matching",
+        smart_match_desc: "Match score (%) is computed from growing region, volume, EUDR status, and EU destination port.",
+        stat_listings: "Open Listings",
+        stat_eudr: "EUDR Approved",
+        filter_all_layer: "All Layers",
+        filter_all_region: "All Regions",
+        filter_all_status: "All EUDR Status",
+        ws_l1_title: "Digital Farming Log & GPS Declaration",
+        ws_l1_sub: "Log 5 standard farming activities with automatic Pre-Harvest Interval (PHI) calculation."
+      }
+    };
+
+    // =========================================================
+    // APPLICATION STATE & MOCK DATA
+    // =========================================================
+    const app = {
+      lang: 'vi',
+      currentUser: null, // { name, layer: 1|2|3|'admin', region }
+      connections: [],
+      listings: [
+        {
+          id: 'LST-101', layer: 1, owner: 'HTX Nông nghiệp Xanh Ea Tân',
+          title: 'Nguồn cung Robusta nhân tươi hái chín 95% (45 tấn/vụ)',
+          region: 'Đắk Lắk', volume: '45 tấn', price: 'Thỏa thuận + Premium',
+          port: 'Rotterdam (Hà Lan)', cert: 'EUDR GPS • Rainforest',
+          mrl: '0.02 mg/kg', status: 'approved',
+          desc: 'Vùng trồng 32 ha đã định vị Polygon đầy đủ, không phá rừng sau 31/12/2020. Nhật ký canh tác điện tử cập nhật 100%.'
+        },
+        {
+          id: 'LST-102', layer: 2, owner: 'Công ty Chế biến Cà phê Bazan',
+          title: 'Lô Robusta Nhân Xanh S18 — Chế biến ướt (Honey/Washed)',
+          region: 'Đắk Lắk', volume: '19.2 tấn (1 cont)', price: '$4,850 / tấn FOB',
+          port: 'Hamburg (Đức)', cert: 'EUDR • MRLs ≤ 0.1',
+          mrl: '0.04 mg/kg', status: 'approved',
+          desc: 'Đã có phiếu kiểm định MRLs (0.04 mg/kg) và Ochratoxin A (1.8 ppb). Sẵn sàng đóng container xuất khẩu sang EU.'
+        },
+        {
+          id: 'LST-103', layer: 3, owner: 'EuroLine Logistics Vietnam',
+          title: 'Dịch vụ Vận tải FCL 20ft tuyến Cát Lái → Rotterdam (Chống ẩm)',
+          region: 'TP.HCM / Cảng', volume: '10–50 cont/tháng', price: '$2,150 / cont 20ft',
+          port: 'Rotterdam (Hà Lan)', cert: 'Chuyên tuyến EU • DEM/DET 14d',
+          mrl: 'N/A', status: 'approved',
+          desc: 'Trang bị túi hút ẩm & lót container chuyên dụng chống Container Sweat. Hỗ trợ khai báo hải quan nhanh tại cảng Rotterdam.'
+        },
+        {
+          id: 'LST-104', layer: 1, owner: 'Nông hộ Nguyễn Văn Minh',
+          title: 'Cà phê Arabica Cầu Đất (12 tấn) — Cần liên kết nhà máy',
+          region: 'Lâm Đồng', volume: '12 tấn', price: 'Liên hệ báo giá',
+          port: 'Antwerp (Bỉ)', cert: 'Đang hoàn thiện GPS',
+          mrl: '0.05 mg/kg', status: 'pending',
+          desc: 'Độ cao 1.500m, canh tác hữu cơ. Đã ghi chép nhật ký bón phân và đang chờ Kiểm duyệt viên xác nhận ranh giới EUDR.'
+        },
+        {
+          id: 'LST-105', layer: 2, owner: 'Nhà máy Cà phê Cao Nguyên Gia Lai',
+          title: 'Cần thu mua 100 tấn Robusta đạt chuẩn EUDR niên vụ 2026',
+          region: 'Gia Lai', volume: '100 tấn', price: 'Giá sàn + 2.500đ/kg',
+          port: 'Hamburg (Đức)', cert: 'EUDR • Fairtrade',
+          mrl: '≤ 0.1 mg/kg', status: 'pending',
+          desc: 'Ưu tiên HTX/nông hộ có nhật ký canh tác điện tử rõ ràng, không dùng thuốc BVTV quá hạn cách ly PHI.'
+        },
+        {
+          id: 'LST-106', layer: 3, owner: 'Hanseatic Coffee Freight',
+          title: 'Giải pháp Xuất khẩu trọn gói & Hải quan cảng Hamburg',
+          region: 'TP.HCM / Cảng', volume: 'Linh hoạt FCL/LCL', price: '$2,280 / cont 20ft',
+          port: 'Hamburg (Đức)', cert: 'ISO • EUDR DDS Support',
+          mrl: 'N/A', status: 'approved',
+          desc: 'Kinh nghiệm 12 năm thông quan cà phê tại Đức, cam kết miễn phí lưu bãi/container linh hoạt giúp giảm rủi ro DEM/DET.'
+        }
+      ],
+      farmingLogs: [
+        {
+          id: 'LOG-01', plot: 'PLOT-DL-014 (12.6812° N, 108.0521° E)',
+          activity: 'Thuốc BVTV', date: '2026-11-20', phi: 14,
+          detail: 'Phun chế phẩm sinh học phòng rệp sáp liều lượng chuẩn.',
+          status: 'approved'
+        },
+        {
+          id: 'LOG-02', plot: 'PLOT-DL-014 (12.6812° N, 108.0521° E)',
+          activity: 'Bón phân', date: '2026-12-01', phi: 0,
+          detail: 'Bón phân hữu cơ vi sinh 1.5kg/cây, tưới giữ ẩm.',
+          status: 'pending'
+        }
+      ],
+      forwarders: [
+        { name: 'EuroLine Logistics Vietnam', port: 'Rotterdam (NL)', exp: 96, moisture: 95, ontime: 94, cost: 88 },
+        { name: 'Hanseatic Coffee Freight', port: 'Hamburg (DE)', exp: 94, moisture: 92, ontime: 93, cost: 85 },
+        { name: 'Benelux Agri Shipping', port: 'Antwerp (BE)', exp: 90, moisture: 89, ontime: 91, cost: 92 }
+      ],
+
+      init() {
+        document.getElementById('l1-date').valueAsDate = new Date();
+        this.renderLandingPreview();
+        this.renderForwarders();
+        this.applyLang();
+      },
+
+      setLang(lang) {
+        this.lang = lang;
+        document.getElementById('btn-lang-vi').className = lang === 'vi' ? 'px-2 py-1 rounded-md bg-brand-dark text-white transition' : 'px-2 py-1 rounded-md text-brand-dark hover:bg-emerald-100 transition';
+        document.getElementById('btn-lang-en').className = lang === 'en' ? 'px-2 py-1 rounded-md bg-brand-dark text-white transition' : 'px-2 py-1 rounded-md text-brand-dark hover:bg-emerald-100 transition';
+        this.applyLang();
+        if (this.currentUser) this.renderMarketplace();
+      },
+
+      applyLang() {
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.getAttribute('data-i18n');
+          if (i18n[this.lang][key]) el.textContent = i18n[this.lang][key];
+        });
+      },
+
+      toast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const colors = type === 'success' ? 'bg-brand-dark text-white' : type === 'error' ? 'bg-red-600 text-white' : 'bg-amber-600 text-white';
+        const icon = type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation';
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold ${colors} transition-all duration-300`;
+        el.innerHTML = `<i class="fa-solid ${icon} text-sm"></i><span>${message}</span>`;
+        container.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+      },
+
+      // Auth Modal Controls
+      openAuthModal(tab = 'login') {
+        document.getElementById('auth-modal').classList.remove('hidden');
+        this.switchAuthTab(tab);
+      },
+      closeAuthModal() {
+        document.getElementById('auth-modal').classList.add('hidden');
+        document.getElementById('mod-error').classList.add('hidden');
+      },
+      switchAuthTab(tab) {
+        ['login', 'register', 'moderator'].forEach(t => {
+          document.getElementById(`form-${t}`).classList.toggle('hidden', t !== tab);
+          const btn = document.getElementById(`tab-${t}`);
+          if (t === tab) {
+            btn.className = t === 'moderator' ? 'flex-1 py-2 rounded-lg transition bg-amber-600 text-white shadow-sm flex items-center justify-center gap-1' : 'flex-1 py-2 rounded-lg transition bg-white text-brand-dark shadow-sm';
+          } else {
+            btn.className = 'flex-1 py-2 rounded-lg transition text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-1';
+          }
+        });
+      },
+
+      handleLogin(e) {
+        e.preventDefault();
+        const layer = parseInt(document.getElementById('login-layer').value);
+        const name = document.getElementById('login-name').value.trim();
+        this.loginSuccess({ name, layer, region: layer === 3 ? 'TP.HCM / Cảng' : 'Đắk Lắk' });
+      },
+
+      handleRegister(e) {
+        e.preventDefault();
+        const layer = parseInt(document.getElementById('reg-layer').value);
+        const name = document.getElementById('reg-name').value.trim();
+        const region = document.getElementById('reg-region').value;
+        this.toast(`Đăng ký thành công tài khoản Layer ${layer}: ${name}!`);
+        this.loginSuccess({ name, layer, region });
+      },
+
+      // MODERATOR LOGIN — Strict Credential Check
+      handleModeratorLogin(e) {
+        e.preventDefault();
+        const username = document.getElementById('mod-username').value.trim();
+        const password = document.getElementById('mod-password').value;
+        const err = document.getElementById('mod-error');
+        if (username === 'Phạm Thu Trang' && password === '130105') {
+          err.classList.add('hidden');
+          this.loginSuccess({ name: 'Phạm Thu Trang', layer: 'admin', region: 'Toàn quốc' });
+          this.toast('Chào mừng Người kiểm duyệt Phạm Thu Trang!', 'warning');
+          this.navigate('workspace');
+        } else {
+          err.textContent = 'Sai tên đăng nhập hoặc mật khẩu Người kiểm duyệt!';
+          err.classList.remove('hidden');
+        }
+      },
+
+      quickDemoLogin(layer) {
+        const names = { 1: 'HTX Cà phê Ea Tân', 2: 'Công ty Chế biến Bazan', 3: 'EuroLine Logistics VN' };
+        const regions = { 1: 'Đắk Lắk', 2: 'Đắk Lắk', 3: 'TP.HCM / Cảng' };
+        this.loginSuccess({ name: names[layer], layer, region: regions[layer] });
+      },
+
+      loginSuccess(user) {
+        this.currentUser = user;
+        this.closeAuthModal();
+        document.getElementById('view-landing').classList.add('hidden');
+        document.getElementById('header-auth-btns').classList.add('hidden');
+        document.getElementById('header-user-info').classList.remove('hidden');
+        document.getElementById('main-nav').classList.remove('hidden');
+        document.getElementById('mobile-nav').classList.remove('hidden');
+
+        document.getElementById('user-display-name').textContent = user.name;
+        const roleLabel = user.layer === 'admin' ? 'Kiểm duyệt viên (Admin)' : `Layer ${user.layer} • ${user.region}`;
+        document.getElementById('user-display-role').textContent = roleLabel;
+        document.getElementById('marketplace-greeting').textContent = `Xin chào ${user.name}! Gợi ý đối tác & lô hàng phù hợp nhất với bạn:`;
+
+        if (user.layer === 'admin') {
+          this.navigate('workspace');
+        } else {
+          this.navigate('marketplace');
+        }
+      },
+
+      logout() {
+        this.currentUser = null;
+        ['view-marketplace', 'view-workspace', 'view-connections'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        document.getElementById('view-landing').classList.remove('hidden');
+        document.getElementById('header-auth-btns').classList.remove('hidden');
+        document.getElementById('header-user-info').classList.add('hidden');
+        document.getElementById('main-nav').classList.add('hidden');
+        document.getElementById('mobile-nav').classList.add('hidden');
+        this.toast('Đã đăng xuất khỏi hệ thống.');
+      },
+
+      navigate(view) {
+        if (!this.currentUser) return;
+        ['view-marketplace', 'view-workspace', 'view-connections'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        document.getElementById(`view-${view}`).classList.remove('hidden');
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.className = 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-slate-600 hover:bg-white';
+        });
+        const activeBtn = document.getElementById(`nav-${view}`);
+        if (activeBtn) activeBtn.className = 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 bg-white text-brand-dark shadow-sm';
+
+        if (view === 'marketplace') this.renderMarketplace();
+        if (view === 'workspace') this.renderWorkspace();
+        if (view === 'connections') this.renderConnections();
+      },
+
+      // Smart Matching Score Algorithm
+      computeMatchScore(item) {
+        if (!this.currentUser || this.currentUser.layer === 'admin') return 90;
+        let score = 70;
+        // Complementary layers get higher match
+        if (item.layer !== this.currentUser.layer) score += 12;
+        if (item.region === this.currentUser.region) score += 8;
+        if (item.status === 'approved') score += 8;
+        return Math.min(99, score);
+      },
+
+      renderLandingPreview() {
+        const container = document.getElementById('landing-preview-cards');
+        container.innerHTML = this.listings.slice(0, 3).map(item => this.buildListingCard(item, true)).join('');
+      },
+
+      renderMarketplace() {
+        const search = document.getElementById('filter-search').value.toLowerCase();
+        const layerF = document.getElementById('filter-layer').value;
+        const regionF = document.getElementById('filter-region').value;
+        const eudrF = document.getElementById('filter-eudr').value;
+
+        const filtered = this.listings.filter(item => {
+          const matchText = `${item.title} ${item.owner} ${item.region} ${item.port}`.toLowerCase().includes(search);
+          const matchLayer = layerF === 'all' || String(item.layer) === layerF;
+          const matchRegion = regionF === 'all' || item.region === regionF;
+          const matchEudr = eudrF === 'all' || item.status === eudrF;
+          return matchText && matchLayer && matchRegion && matchEudr;
+        }).sort((a, b) => this.computeMatchScore(b) - this.computeMatchScore(a));
+
+        document.getElementById('stat-total-listings').textContent = this.listings.length;
+        document.getElementById('stat-eudr-ready').textContent = this.listings.filter(x => x.status === 'approved').length;
+
+        const grid = document.getElementById('marketplace-grid');
+        grid.innerHTML = filtered.length
+          ? filtered.map(item => this.buildListingCard(item, false)).join('')
+          : `<div class="col-span-full text-center py-12 text-slate-400 text-sm">Không tìm thấy kết quả phù hợp với bộ lọc.</div>`;
+      },
+
+      buildListingCard(item, isPreview) {
+        const layerColors = {
+          1: 'bg-emerald-100 text-brand-dark',
+          2: 'bg-blue-100 text-blue-800',
+          3: 'bg-purple-100 text-purple-800'
+        };
+        const statusBadge = item.status === 'approved'
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-0.5"></i> Đã duyệt EUDR</span>`
+          : item.status === 'rejected'
+          ? `<span class="px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-[10px] font-bold">Từ chối</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold"><i class="fa-solid fa-clock mr-0.5"></i> Chờ duyệt</span>`;
+
+        const matchScore = this.computeMatchScore(item);
+        const alreadySent = this.connections.some(c => c.listingId === item.id);
+
+        return `
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 card-hover flex flex-col justify-between gap-4">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${layerColors[item.layer]}">LAYER ${item.layer}</span>
+                ${statusBadge}
+              </div>
+              <h3 class="font-bold text-slate-900 text-sm leading-snug line-clamp-2">${item.title}</h3>
+              <div class="text-xs font-semibold text-brand-primary flex items-center gap-1.5">
+                <i class="fa-solid fa-building"></i> ${item.owner}
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
+                <span class="px-2 py-0.5 bg-slate-100 rounded-md"><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i>${item.region}</span>
+                <span class="px-2 py-0.5 bg-slate-100 rounded-md"><i class="fa-solid fa-box mr-1 text-slate-400"></i>${item.volume}</span>
+                <span class="px-2 py-0.5 bg-slate-100 rounded-md"><i class="fa-solid fa-anchor mr-1 text-slate-400"></i>${item.port}</span>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                ${isPreview ? item.price : `Phù hợp ${matchScore}%`}
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="app.showListingDetail('${item.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50">
+                  Chi tiết
+                </button>
+                ${isPreview ? '' : `
+                  <button onclick="app.sendConnection('${item.id}')" ${alreadySent ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg ${alreadySent ? 'bg-slate-200 text-slate-500' : 'bg-brand-primary text-white hover:bg-brand-dark'} text-xs font-bold transition">
+                    ${alreadySent ? 'Đã gửi' : 'Kết nối'}
+                  </button>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      showListingDetail(id) {
+        const item = this.listings.find(x => x.id === id);
+        if (!item) return;
+        document.getElementById('detail-modal-content').innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-brand-dark text-xs font-bold">LAYER ${item.layer} • ${item.id}</span>
+              <h3 class="text-lg font-bold text-slate-900 mt-2">${item.title}</h3>
+              <p class="text-xs font-semibold text-brand-primary mt-0.5">${item.owner}</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+              <div><span class="text-slate-400">Khu vực:</span> <strong>${item.region}</strong></div>
+              <div><span class="text-slate-400">Sản lượng:</span> <strong>${item.volume}</strong></div>
+              <div><span class="text-slate-400">Cảng EU:</span> <strong>${item.port}</strong></div>
+              <div><span class="text-slate-400">Giá / Phí:</span> <strong>${item.price}</strong></div>
+              <div><span class="text-slate-400">MRLs:</span> <strong>${item.mrl}</strong></div>
+              <div><span class="text-slate-400">Chứng nhận:</span> <strong>${item.cert}</strong></div>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">${item.desc}</p>
+            ${this.currentUser ? `
+              <button onclick="app.sendConnection('${item.id}'); app.closeDetailModal();" class="w-full py-2.5 rounded-xl bg-brand-primary text-white font-bold text-sm hover:bg-brand-dark transition">
+                <i class="fa-solid fa-handshake mr-1"></i> Gửi yêu cầu kết nối ngay
+              </button>
+            ` : `<p class="text-xs text-center text-amber-700 font-semibold">Vui lòng đăng nhập để gửi yêu cầu kết nối.</p>`}
+          </div>
+        `;
+        document.getElementById('detail-modal').classList.remove('hidden');
+      },
+
+      closeDetailModal() {
+        document.getElementById('detail-modal').classList.add('hidden');
+      },
+
+      showQrModal() {
+        document.getElementById('detail-modal-content').innerHTML = `
+          <div class="space-y-3 text-center">
+            <span class="px-3 py-1 rounded-full bg-emerald-100 text-brand-dark text-xs font-bold">EU Digital Traceability Passport</span>
+            <h3 class="text-lg font-extrabold text-brand-dark">Robusta Buôn Ma Thuột — Lot #VN-BMT-01</h3>
+            <div class="text-left text-xs bg-emerald-50 border border-emerald-200 p-4 rounded-2xl space-y-1.5">
+              <div><strong>• Tọa độ GPS:</strong> 12.6812° N, 108.0521° E (Zero-deforestation verified)</div>
+              <div><strong>• Kiểm nghiệm MRLs:</strong> 0.04 mg/kg (Đạt chuẩn EU ≤ 0.1 mg/kg)</div>
+              <div><strong>• Ochratoxin A:</strong> 1.8 ppb (Đạt chuẩn EU ≤ 5.0 ppb)</div>
+              <div><strong>• Câu chuyện nông sản:</strong> Thu hoạch từ vườn cà phê tái sinh của HTX Ea Tân, bảo tồn tầng đất bazan Tây Nguyên.</div>
+            </div>
+            <button onclick="app.closeDetailModal()" class="px-5 py-2 rounded-xl bg-brand-dark text-white text-xs font-bold">Đóng</button>
+          </div>
+        `;
+        document.getElementById('detail-modal').classList.remove('hidden');
+      },
+
+      sendConnection(listingId) {
+        if (this.connections.some(c => c.listingId === listingId)) return;
+        const item = this.listings.find(x => x.id === listingId);
+        this.connections.unshift({
+          listingId, title: item.title, owner: item.owner, layer: item.layer,
+          time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+        });
+        const badge = document.getElementById('conn-badge');
+        badge.textContent = this.connections.length;
+        badge.classList.remove('hidden');
+        this.toast(`Đã gửi yêu cầu kết nối tới ${item.owner}!`);
+        this.renderMarketplace();
+      },
+
+      renderConnections() {
+        const list = document.getElementById('connections-list');
+        if (!this.connections.length) {
+          list.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">Chưa có yêu cầu kết nối nào. Hãy vào Sàn kết nối để tìm đối tác phù hợp.</div>`;
+          return;
+        }
+        list.innerHTML = this.connections.map(c => `
+          <div class="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold text-brand-primary">Layer ${c.layer} • ${c.owner}</div>
+              <div class="text-sm font-bold text-slate-800">${c.title}</div>
+              <div class="text-[11px] text-slate-400">Đã gửi lúc ${c.time}</div>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">Chờ phản hồi</span>
+          </div>
+        `).join('');
+      },
+
+      // Workspaces
+      renderWorkspace() {
+        ['workspace-layer-1', 'workspace-layer-2', 'workspace-layer-3', 'workspace-moderator'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        if (this.currentUser.layer === 'admin') {
+          document.getElementById('workspace-moderator').classList.remove('hidden');
+          this.renderModeratorDashboard();
+        } else {
+          document.getElementById(`workspace-layer-${this.currentUser.layer}`).classList.remove('hidden');
+          if (this.currentUser.layer === 1) this.renderFarmingLogs();
+        }
+      },
+
+      togglePhiField() {
+        const isPesticide = document.getElementById('l1-activity').value === 'Thuốc BVTV';
+        document.getElementById('l1-phi-wrap').classList.toggle('hidden', !isPesticide);
+      },
+
+      addFarmingLog(e) {
+        e.preventDefault();
+        const plot = document.getElementById('l1-plot').value;
+        const activity = document.getElementById('l1-activity').value;
+        const date = document.getElementById('l1-date').value;
+        const phi = activity === 'Thuốc BVTV' ? parseInt(document.getElementById('l1-phi').value || 0) : 0;
+        const detail = document.getElementById('l1-detail').value;
+        this.farmingLogs.unshift({
+          id: `LOG-${Math.floor(Math.random() * 900 + 100)}`,
+          plot, activity, date, phi, detail, status: 'pending'
+        });
+        document.getElementById('l1-detail').value = '';
+        this.toast('Đã lưu nhật ký canh tác và gửi Kiểm duyệt viên!');
+        this.renderFarmingLogs();
+      },
+
+      renderFarmingLogs() {
+        const tbody = document.getElementById('l1-logs-tbody');
+        tbody.innerHTML = this.farmingLogs.map(log => {
+          const safeDate = log.phi > 0 ? this.addDays(log.date, log.phi) : 'Thu hoạch bình thường';
+          const badge = log.status === 'approved'
+            ? `<span class="text-emerald-700 font-bold">Đã duyệt</span>`
+            : `<span class="text-amber-600 font-bold">Chờ duyệt</span>`;
+          return `
+            <tr>
+              <td class="p-3 font-medium text-slate-700">${log.plot}</td>
+              <td class="p-3"><span class="px-2 py-0.5 bg-emerald-50 text-brand-dark rounded font-semibold">${log.activity}</span></td>
+              <td class="p-3">${log.date}</td>
+              <td class="p-3 text-slate-600">${log.detail}</td>
+              <td class="p-3 font-semibold ${log.phi > 0 ? 'text-amber-700' : 'text-slate-500'}">${log.phi > 0 ? `+${log.phi} ngày (${safeDate})` : safeDate}</td>
+              <td class="p-3">${badge}</td>
+            </tr>
+          `;
+        }).join('');
+      },
+
+      addDays(dateStr, days) {
+        const d = new Date(dateStr);
+        d.setDate(d.getDate() + days);
+        return d.toISOString().split('T')[0];
+      },
+
+      addMarketplaceListing(e, layer) {
+        e.preventDefault();
+        if (layer === 2) {
+          const mrl = parseFloat(document.getElementById('l2-mrl').value);
+          this.listings.unshift({
+            id: `LST-${Math.floor(Math.random() * 900 + 200)}`,
+            layer: 2, owner: this.currentUser.name,
+            title: document.getElementById('l2-title').value,
+            region: document.getElementById('l2-region').value,
+            volume: `${document.getElementById('l2-volume').value} tấn`,
+            price: 'Thỏa thuận FOB', port: 'Rotterdam (Hà Lan)',
+            cert: mrl <= 0.1 ? 'Đạt MRLs ≤ 0.1' : 'Cảnh báo MRLs',
+            mrl: `${mrl} mg/kg`, status: 'pending',
+            desc: `Lô hàng mới cập nhật kết quả kiểm định MRLs: ${mrl} mg/kg, Ochratoxin A: ${document.getElementById('l2-ota').value} ppb.`
+          });
+          document.getElementById('l2-title').value = '';
+        } else {
+          this.listings.unshift({
+            id: `LST-${Math.floor(Math.random() * 900 + 200)}`,
+            layer: 3, owner: this.currentUser.name,
+            title: document.getElementById('l3-title').value,
+            region: 'TP.HCM / Cảng', volume: 'FCL 20ft/40ft',
+            price: document.getElementById('l3-price').value,
+            port: document.getElementById('l3-port').value,
+            cert: 'Chuyên tuyến EU', mrl: 'N/A', status: 'pending',
+            desc: 'Dịch vụ vận tải đường biển chuyên tuyến EU mới đăng tải.'
+          });
+          document.getElementById('l3-title').value = '';
+        }
+        this.toast('Đã đăng tin lên Sàn kết nối (Trạng thái: Chờ Kiểm duyệt viên duyệt)!');
+      },
+
+      renderForwarders() {
+        const list = document.getElementById('forwarder-list');
+        list.innerHTML = this.forwarders.map(f => {
+          const score = Math.round(f.exp * 0.3 + f.moisture * 0.25 + f.ontime * 0.25 + f.cost * 0.2);
+          return `
+            <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs">
+              <div>
+                <div class="font-bold text-slate-800">${f.name}</div>
+                <div class="text-slate-500">Tuyến mạnh: ${f.port}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-sm font-extrabold text-brand-primary">${score}/100</div>
+                <div class="text-[10px] text-slate-400">Điểm phù hợp</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      },
+
+      // Moderator Dashboard
+      renderModeratorDashboard() {
+        document.getElementById('mod-stat-pending').textContent =
+          this.listings.filter(x => x.status === 'pending').length +
+          this.farmingLogs.filter(x => x.status === 'pending').length;
+        document.getElementById('mod-stat-approved').textContent =
+          this.listings.filter(x => x.status === 'approved').length +
+          this.farmingLogs.filter(x => x.status === 'approved').length;
+
+        document.getElementById('mod-listings-tbody').innerHTML = this.listings.map(item => `
+          <tr>
+            <td class="p-3"><span class="font-bold text-slate-800">Layer ${item.layer}</span><div class="text-slate-500">${item.owner}</div></td>
+            <td class="p-3 font-medium max-w-xs">${item.title}</td>
+            <td class="p-3">${item.region}<div class="text-slate-400">${item.port}</div></td>
+            <td class="p-3 font-bold ${item.status === 'approved' ? 'text-emerald-700' : item.status === 'rejected' ? 'text-red-600' : 'text-amber-600'}">
+              ${item.status === 'approved' ? 'Đã duyệt' : item.status === 'rejected' ? 'Từ chối' : 'Chờ duyệt'}
+            </td>
+            <td class="p-3 text-right space-x-1 whitespace-nowrap">
+              <button onclick="app.moderateListing('${item.id}', 'approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">Duyệt</button>
+              <button onclick="app.moderateListing('${item.id}', 'pending')" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white font-bold hover:bg-amber-600">Bổ sung</button>
+              <button onclick="app.moderateListing('${item.id}', 'rejected')" class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-bold hover:bg-red-700">Từ chối</button>
+            </td>
+          </tr>
+        `).join('');
+
+        document.getElementById('mod-logs-tbody').innerHTML = this.farmingLogs.map(log => `
+          <tr>
+            <td class="p-3 font-medium">${log.plot}</td>
+            <td class="p-3">${log.activity}</td>
+            <td class="p-3">${log.date} ${log.phi > 0 ? `(PHI: ${log.phi}d)` : ''}</td>
+            <td class="p-3 font-bold ${log.status === 'approved' ? 'text-emerald-700' : 'text-amber-600'}">${log.status === 'approved' ? 'Đã duyệt' : 'Chờ duyệt'}</td>
+            <td class="p-3 text-right">
+              <button onclick="app.moderateLog('${log.id}', 'approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">Duyệt EUDR</button>
+            </td>
+          </tr>
+        `).join('');
+      },
+
+      moderateListing(id, newStatus) {
+        const item = this.listings.find(x => x.id === id);
+        if (item) {
+          item.status = newStatus;
+          this.toast(`Đã cập nhật trạng thái lô ${id} → ${newStatus === 'approved' ? 'Đã duyệt EUDR' : newStatus === 'rejected' ? 'Từ chối' : 'Yêu cầu bổ sung'}`);
+          this.renderModeratorDashboard();
+        }
+      },
+
+      moderateLog(id, newStatus) {
+        const log = this.farmingLogs.find(x => x.id === id);
+        if (log) {
+          log.status = newStatus;
+          this.toast(`Đã duyệt nhật ký canh tác ${id}!`);
+          this.renderModeratorDashboard();
+        }
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => app.init());
+  </script>
+</body>
+</html>
